@@ -33,7 +33,7 @@ jobs:
           gradle assembleDebug --stacktrace > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            { grep -E "^e: |error:" build.log; grep -A4 "What went wrong" build.log; } | head -9 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+            { grep -E "AndroidManifest|Manifest merger|\\[.*\\] " build.log; } | sort -u | head -9 | while IFS= read -r l; do echo "::error::${l:0:450}"; done
           fi
           exit $code
 
