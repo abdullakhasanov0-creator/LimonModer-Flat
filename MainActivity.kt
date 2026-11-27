@@ -372,7 +372,8 @@ class MainActivity : Activity() {
         fun mark(k: String) = if (p.getBoolean(k, false)) "вкл" else "выкл"
         fun flip(k: String) = p.edit().putBoolean(k, !p.getBoolean(k, false)).apply()
         dlg().setTitle("Настройки").setItems(arrayOf("Идёт чистка: ${mark("cleaning")}",
-            "Проверять мои сообщения: ${mark("own")}", "Список слов", "Батарея")) { _, i ->
+            "Проверять мои сообщения: ${mark("own")}", "Список слов",
+            "ИИ-проверка: ${mark("aiOn")}", "ИИ: выбрать Gemini / DeepSeek и ключ", "ИИ: правила чата", "Батарея")) { _, i ->
             when (i) {
                 0 -> flip("cleaning")
                 1 -> flip("own")
@@ -385,8 +386,43 @@ class MainActivity : Activity() {
                         .setPositiveButton("Сохранить") { _, _ -> p.edit().putString("words", e.text.toString()).apply() }
                         .setNegativeButton("Отмена", null).show()
                 }
+                3 -> if (p.getBoolean("aiOn", false)) flip("aiOn") else aiSetup()
+                4 -> aiSetup()
+                5 -> {
+                    val e = EditText(this).apply {
+                        setText(p.getString("aiRules", DEFAULT_AI_RULES)); setTextColor(pal.text)
+                        setPadding(dp(20), dp(12), dp(20), dp(12))
+                    }
+                    dlg().setTitle("Что считать нарушением (для ИИ)").setView(e)
+                        .setPositiveButton("Сохранить") { _, _ -> p.edit().putString("aiRules", e.text.toString()).apply() }
+                        .setNegativeButton("Отмена", null).show()
+                }
                 else -> startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
+        }.show()
+    }
+
+    private fun aiSetup() {
+        val p = Tg.prefs(this)
+        val names = arrayOf("Google Gemini", "DeepSeek")
+        val ids = arrayOf("gemini", "deepseek")
+        dlg().setTitle("Какой ИИ использовать").setItems(names) { _, i ->
+            val id = ids[i]
+            val key = field("API-ключ").apply { setText(p.getString("aiKey_$id", "")) }
+            val model = field("Модель").apply { setText(p.getString("aiModel_$id", "")!!.ifBlank { Ai.defaultModel(id) }) }
+            val box = column().apply {
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(key, lp(-1, -2))
+                addView(model, lp(-1, -2).apply { topMargin = dp(8) })
+            }
+            dlg().setTitle(names[i]).setView(box)
+                .setPositiveButton("Сохранить и включить") { _, _ ->
+                    val k = key.text.toString().trim()
+                    p.edit().putString("aiProvider", id).putString("aiKey_$id", k)
+                        .putString("aiModel_$id", model.text.toString().trim().ifEmpty { Ai.defaultModel(id) })
+                        .putBoolean("aiOn", k.isNotEmpty()).apply()
+                }
+                .setNegativeButton("Отмена", null).show()
         }.show()
     }
 

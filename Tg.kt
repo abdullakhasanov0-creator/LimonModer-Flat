@@ -336,7 +336,16 @@ object Tg {
             (if (manual) forward!!.date else m.date) * 1000L, found.joinToString("\n"), "", m.id, sender)
         synchronized(items) { items.add(item) }
         if (!history) store()
-        if (found.isEmpty()) return
+        if (found.isEmpty()) {
+            if (!manual && !skip && !history && !admin && text.isNotBlank())
+                Ai.review(app, text) { reason ->
+                    item.rules = "ИИ: $reason"
+                    client?.send(TdApi.GetMessageLink().apply { chatId = m.chatId; messageId = m.id }) { r ->
+                        draw(item, if (r is TdApi.MessageLink) r.link else "")
+                    }
+                }
+            return
+        }
         if (manual) draw(item, "")
         else client?.send(TdApi.GetMessageLink().apply { chatId = m.chatId; messageId = m.id }) { r ->
             draw(item, if (r is TdApi.MessageLink) r.link else "")
